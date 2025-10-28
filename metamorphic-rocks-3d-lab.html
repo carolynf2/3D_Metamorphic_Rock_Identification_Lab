@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Metamorphic Rock Identification Lab</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: #fff;
+            overflow-x: hidden;
+        }
+
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+
+        #sidebar {
+            width: 320px;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 2px solid #4a90e2;
+        }
+
+        #canvas-container {
+            flex: 1;
+            position: relative;
+        }
+
+        h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+            color: #4a90e2;
+            text-align: center;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin: 20px 0 10px 0;
+            color: #6ab7ff;
+            border-bottom: 2px solid #4a90e2;
+            padding-bottom: 5px;
+        }
+
+        h3 {
+            font-size: 14px;
+            margin: 10px 0 5px 0;
+            color: #ffd700;
+        }
+
+        .rock-button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: left;
+        }
+
+        .rock-button:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.5);
+        }
+
+        .rock-button.active {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            box-shadow: 0 4px 15px rgba(245, 87, 108, 0.5);
+        }
+
+        .foliated {
+            border-left: 4px solid #ff6b6b;
+        }
+
+        .nonfoliated {
+            border-left: 4px solid #4ecdc4;
+        }
+
+        .tool-button {
+            display: inline-block;
+            padding: 10px 15px;
+            margin: 5px;
+            background: #4a90e2;
+            border: none;
+            border-radius: 6px;
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .tool-button:hover {
+            background: #357abd;
+            transform: translateY(-2px);
+        }
+
+        .tool-button.active {
+            background: #2ecc71;
+        }
+
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            max-width: 350px;
+            border: 2px solid #4a90e2;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        #controls-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 15px 30px;
+            border-radius: 10px;
+            border: 2px solid #4a90e2;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .info-item {
+            margin: 10px 0;
+            padding: 10px;
+            background: rgba(74, 144, 226, 0.1);
+            border-radius: 5px;
+            border-left: 3px solid #4a90e2;
+        }
+
+        .info-label {
+            font-weight: bold;
+            color: #ffd700;
+            font-size: 12px;
+        }
+
+        .info-value {
+            margin-top: 5px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .grade-indicator {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-left: 5px;
+        }
+
+        .grade-low { background: #3498db; }
+        .grade-medium { background: #f39c12; }
+        .grade-high { background: #e74c3c; }
+
+        .mineral-tag {
+            display: inline-block;
+            padding: 3px 8px;
+            margin: 3px;
+            background: #9b59b6;
+            border-radius: 10px;
+            font-size: 11px;
+        }
+
+        #test-results {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            padding: 30px;
+            border-radius: 15px;
+            border: 3px solid #2ecc71;
+            display: none;
+            min-width: 400px;
+            text-align: center;
+        }
+
+        #test-results h2 {
+            color: #2ecc71;
+            margin-bottom: 20px;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #e74c3c;
+            border: none;
+            color: white;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+        }
+
+        .section {
+            margin-bottom: 15px;
+        }
+
+        .visualization-mode {
+            margin: 10px 0;
+            padding: 12px;
+            background: rgba(74, 144, 226, 0.2);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 4px solid #4a90e2;
+        }
+
+        .visualization-mode:hover {
+            background: rgba(74, 144, 226, 0.4);
+            transform: translateX(5px);
+        }
+
+        .visualization-mode.active {
+            background: rgba(46, 204, 113, 0.3);
+            border-left-color: #2ecc71;
+        }
+
+        #quiz-panel {
+            background: rgba(0, 0, 0, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border: 2px solid #f39c12;
+        }
+
+        .quiz-option {
+            padding: 10px;
+            margin: 8px 0;
+            background: rgba(74, 144, 226, 0.2);
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .quiz-option:hover {
+            background: rgba(74, 144, 226, 0.4);
+        }
+
+        .quiz-option.correct {
+            background: rgba(46, 204, 113, 0.4);
+            border: 2px solid #2ecc71;
+        }
+
+        .quiz-option.incorrect {
+            background: rgba(231, 76, 60, 0.4);
+            border: 2px solid #e74c3c;
+        }
+
+        #score-display {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 15px 30px;
+            border-radius: 10px;
+            border: 2px solid #ffd700;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .mineral-marker {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background: rgba(255, 215, 0, 0.8);
+            border: 2px solid #ffd700;
+            border-radius: 50%;
+            cursor: pointer;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.3); opacity: 1; }
+        }
+
+        .tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.95);
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            pointer-events: none;
+            white-space: nowrap;
+            z-index: 1000;
+            border: 1px solid #4a90e2;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #4a90e2;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #357abd;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <h1>Metamorphic Rock Lab</h1>
+            <p style="font-size: 12px; color: #aaa; text-align: center; margin-bottom: 20px;">
+                Virtual 3D Identification System
+            </p>
+
+            <div class="section">
+                <h2>Foliated Rocks</h2>
+                <p style="font-size: 11px; color: #aaa; margin-bottom: 10px;">
+                    Formed under differential pressure with aligned minerals
+                </p>
+                <button class="rock-button foliated active" onclick="loadRock('slate')">
+                    <strong>Slate</strong> - Low Grade<br>
+                    <small>Fine-grained, breaks in flat sheets</small>
+                </button>
+                <button class="rock-button foliated" onclick="loadRock('phyllite')">
+                    <strong>Phyllite</strong> - Low-Medium Grade<br>
+                    <small>Shiny surface, wavy foliation</small>
+                </button>
+                <button class="rock-button foliated" onclick="loadRock('schist')">
+                    <strong>Schist</strong> - Medium-High Grade<br>
+                    <small>Visible mica, strong foliation</small>
+                </button>
+                <button class="rock-button foliated" onclick="loadRock('gneiss')">
+                    <strong>Gneiss</strong> - High Grade<br>
+                    <small>Banded light/dark minerals</small>
+                </button>
+            </div>
+
+            <div class="section">
+                <h2>Nonfoliated Rocks</h2>
+                <p style="font-size: 11px; color: #aaa; margin-bottom: 10px;">
+                    Formed under equal pressure, no preferred mineral alignment
+                </p>
+                <button class="rock-button nonfoliated" onclick="loadRock('marble')">
+                    <strong>Marble</strong><br>
+                    <small>Calcite/dolomite, reacts with HCl</small>
+                </button>
+                <button class="rock-button nonfoliated" onclick="loadRock('quartzite')">
+                    <strong>Quartzite</strong><br>
+                    <small>Fused quartz grains, very hard</small>
+                </button>
+                <button class="rock-button nonfoliated" onclick="loadRock('hornfels')">
+                    <strong>Hornfels</strong><br>
+                    <small>Fine-grained, contact metamorphism</small>
+                </button>
+            </div>
+
+            <div class="section">
+                <h2>Visualizations</h2>
+                <div class="visualization-mode" onclick="showVisualization('regional')">
+                    <strong>Regional Metamorphism</strong><br>
+                    <small>Differential pressure → Foliated rocks</small>
+                </div>
+                <div class="visualization-mode" onclick="showVisualization('contact')">
+                    <strong>Contact Metamorphism</strong><br>
+                    <small>Heat from pluton → Nonfoliated rocks</small>
+                </div>
+                <div class="visualization-mode" onclick="showVisualization('progression')">
+                    <strong>Metamorphic Progression</strong><br>
+                    <small>Increasing grade sequence</small>
+                </div>
+            </div>
+
+            <div id="quiz-panel">
+                <h2 style="color: #f39c12;">Identification Challenge</h2>
+                <div id="quiz-content">
+                    <p style="font-size: 13px; margin-bottom: 10px;">
+                        Select a rock from above to begin identification
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div id="canvas-container">
+            <canvas id="canvas"></canvas>
+
+            <div id="score-display">
+                Score: <span id="score">0</span> / <span id="total">0</span>
+            </div>
+
+            <div id="info-panel">
+                <h2 id="rock-name">Select a Rock</h2>
+                <div id="rock-info">
+                    <p style="font-size: 13px; color: #aaa;">
+                        Click on a rock from the sidebar to view its properties and characteristics.
+                    </p>
+                </div>
+            </div>
+
+            <div id="controls-panel">
+                <button class="tool-button" onclick="toggleTool('mineral-overlay')" title="Show mineral composition">
+                    🔬 Minerals
+                </button>
+                <button class="tool-button" onclick="toggleTool('magnify')" title="Magnify surface">
+                    🔍 Magnify
+                </button>
+                <button class="tool-button" onclick="performTest('hcl')" title="Test with HCl acid">
+                    🧪 HCl Test
+                </button>
+                <button class="tool-button" onclick="performTest('scratch')" title="Hardness test">
+                    💎 Scratch Test
+                </button>
+                <button class="tool-button" onclick="toggleTool('split')" title="Show cleavage/splitting">
+                    🔨 Split
+                </button>
+                <button class="tool-button" onclick="resetView()" title="Reset camera view">
+                    🔄 Reset View
+                </button>
+            </div>
+
+            <div id="test-results">
+                <button class="close-btn" onclick="closeTestResults()">×</button>
+                <h2 id="test-title">Test Results</h2>
+                <div id="test-content"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Three.js setup
+        let scene, camera, renderer, controls;
+        let currentRock = null;
+        let rockMesh = null;
+        let mineralOverlay = false;
+        let isMagnified = false;
+        let isSplit = false;
+        let animationId = null;
+        let currentVisualization = null;
+        let score = 0;
+        let totalQuestions = 0;
+
+        // Rock database with detailed properties
+        const rockData = {
+            slate: {
+                name: 'Slate',
+                type: 'Foliated',
+                grade: 'Low',
+                protolith: 'Shale or mudstone',
+                minerals: ['Clay minerals', 'Chlorite', 'Quartz', 'Mica (fine)'],
+                indexMinerals: ['Chlorite'],
+                texture: 'Very fine-grained, flat foliation (slaty cleavage)',
+                color: 'Gray to black, may have hints of green or red',
+                grainSize: 'Very fine (< 0.1 mm)',
+                formation: 'Regional metamorphism at low temperature and pressure',
+                characteristics: [
+                    'Breaks into flat sheets along foliation planes',
+                    'Dull luster',
+                    'Individual grains not visible to naked eye',
+                    'Often used for roofing tiles and blackboards'
+                ],
+                hclTest: 'No reaction (no carbonates)',
+                hardness: '3-4 (can be scratched by knife)',
+                settings: 'Convergent plate boundaries, shallow depths'
+            },
+            phyllite: {
+                name: 'Phyllite',
+                type: 'Foliated',
+                grade: 'Low-Medium',
+                protolith: 'Slate or shale',
+                minerals: ['Muscovite', 'Chlorite', 'Quartz', 'Biotite'],
+                indexMinerals: ['Chlorite', 'Muscovite'],
+                texture: 'Fine-grained, silky sheen, wavy foliation',
+                color: 'Silvery gray to greenish gray',
+                grainSize: 'Fine (0.1-0.5 mm)',
+                formation: 'Regional metamorphism at slightly higher grade than slate',
+                characteristics: [
+                    'Silky or satiny sheen on foliation surfaces',
+                    'Wrinkled or wavy appearance',
+                    'Some mica visible as glitter',
+                    'Represents transition between slate and schist'
+                ],
+                hclTest: 'No reaction (no carbonates)',
+                hardness: '3-4',
+                settings: 'Convergent boundaries, moderate depths'
+            },
+            schist: {
+                name: 'Schist',
+                type: 'Foliated',
+                grade: 'Medium-High',
+                protolith: 'Various (shale, basalt, granite)',
+                minerals: ['Muscovite', 'Biotite', 'Quartz', 'Garnet', 'Staurolite'],
+                indexMinerals: ['Garnet', 'Staurolite', 'Kyanite'],
+                texture: 'Medium to coarse-grained, strong foliation (schistosity)',
+                color: 'Variable - silver, brown, green, red (depending on minerals)',
+                grainSize: 'Medium to coarse (0.5-5 mm)',
+                formation: 'Regional metamorphism at moderate to high temperature and pressure',
+                characteristics: [
+                    'Minerals easily visible to naked eye',
+                    'Strong alignment of platy/elongate minerals',
+                    'Often contains large crystals (porphyroblasts) like garnet',
+                    'Sparkly appearance from abundant mica'
+                ],
+                hclTest: 'No reaction (unless contains calcite)',
+                hardness: '4-6',
+                settings: 'Mountain building zones, moderate to deep depths'
+            },
+            gneiss: {
+                name: 'Gneiss',
+                type: 'Foliated',
+                grade: 'High',
+                protolith: 'Granite, schist, or sedimentary rocks',
+                minerals: ['Feldspar', 'Quartz', 'Biotite', 'Hornblende'],
+                indexMinerals: ['Sillimanite', 'K-feldspar'],
+                texture: 'Coarse-grained, banded appearance (gneissic banding)',
+                color: 'Alternating light (felsic) and dark (mafic) bands',
+                grainSize: 'Coarse (> 5 mm)',
+                formation: 'Regional metamorphism at high temperature and pressure',
+                characteristics: [
+                    'Distinct light and dark mineral banding',
+                    'Large, visible mineral grains',
+                    'Irregular, wavy foliation',
+                    'Resembles granite but with banding',
+                    'May show partial melting features'
+                ],
+                hclTest: 'No reaction (no carbonates)',
+                hardness: '6-7 (very hard)',
+                settings: 'Deep crustal levels, continental collision zones'
+            },
+            marble: {
+                name: 'Marble',
+                type: 'Nonfoliated',
+                grade: 'Variable (Low-High)',
+                protolith: 'Limestone or dolostone',
+                minerals: ['Calcite', 'Dolomite'],
+                indexMinerals: ['None specific (depends on grade)'],
+                texture: 'Interlocking calcite/dolomite crystals, granular',
+                color: 'White, pink, gray, green, black (from impurities)',
+                grainSize: 'Fine to coarse (increases with grade)',
+                formation: 'Contact or regional metamorphism',
+                characteristics: [
+                    'Interlocking, sugary texture',
+                    'Effervesces with HCl (acid test positive)',
+                    'Softer than quartzite',
+                    'May show color banding from impurities',
+                    'Used in sculpture and construction'
+                ],
+                hclTest: 'Strong effervescence (CO₂ bubbles)',
+                hardness: '3 (can be scratched by copper penny)',
+                settings: 'Contact aureoles around plutons, or regional metamorphism'
+            },
+            quartzite: {
+                name: 'Quartzite',
+                type: 'Nonfoliated',
+                grade: 'Variable (Medium-High)',
+                protolith: 'Quartz sandstone',
+                minerals: ['Quartz (>90%)'],
+                indexMinerals: ['None specific'],
+                texture: 'Interlocking quartz crystals, very hard',
+                color: 'White, gray, pink, red (from iron oxides)',
+                grainSize: 'Fine to medium (grains fused together)',
+                formation: 'Contact or regional metamorphism',
+                characteristics: [
+                    'Extremely hard - breaks through grains, not around them',
+                    'Glassy luster',
+                    'No reaction with HCl',
+                    'Original sedimentary structures may be visible',
+                    'Grains appear fused together'
+                ],
+                hclTest: 'No reaction (pure silica)',
+                hardness: '7 (scratches glass)',
+                settings: 'High-temperature contact or regional metamorphism'
+            },
+            hornfels: {
+                name: 'Hornfels',
+                type: 'Nonfoliated',
+                grade: 'Variable (Low-High)',
+                protolith: 'Shale, basalt, or other fine-grained rocks',
+                minerals: ['Variable: biotite, cordierite, andalusite, pyroxene'],
+                indexMinerals: ['Andalusite', 'Cordierite'],
+                texture: 'Very fine-grained, dense, massive',
+                color: 'Dark gray to black, greenish',
+                grainSize: 'Very fine to fine',
+                formation: 'Contact metamorphism (heat from intrusion)',
+                characteristics: [
+                    'Dense, hard, splintery fracture',
+                    'No foliation despite high pressure',
+                    'Dull to slightly glassy luster',
+                    'Forms in contact aureoles',
+                    'May show spotted texture from porphyroblasts'
+                ],
+                hclTest: 'No reaction (no carbonates)',
+                hardness: '5-6',
+                settings: 'Contact aureoles adjacent to igneous intrusions'
+            }
+        };
+
+        function init() {
+            // Scene setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a2e);
+
+            // Camera setup
+            const canvas = document.getElementById('canvas');
+            camera = new THREE.PerspectiveCamera(
+                60,
+                canvas.parentElement.clientWidth / canvas.parentElement.clientHeight,
+                0.1,
+                1000
+            );
+            camera.position.set(0, 0, 5);
+
+            // Renderer setup
+            renderer = new THREE.WebGLRenderer({
+                canvas: canvas,
+                antialias: true
+            });
+            renderer.setSize(canvas.parentElement.clientWidth, canvas.parentElement.clientHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+
+            const pointLight1 = new THREE.PointLight(0xffffff, 0.8);
+            pointLight1.position.set(5, 5, 5);
+            pointLight1.castShadow = true;
+            scene.add(pointLight1);
+
+            const pointLight2 = new THREE.PointLight(0xffffff, 0.4);
+            pointLight2.position.set(-5, 3, -5);
+            scene.add(pointLight2);
+
+            const spotLight = new THREE.SpotLight(0xffffff, 0.6);
+            spotLight.position.set(0, 10, 0);
+            spotLight.castShadow = true;
+            scene.add(spotLight);
+
+            // Controls
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 2;
+            controls.maxDistance = 10;
+
+            // Handle window resize
+            window.addEventListener('resize', onWindowResize);
+
+            // Start animation loop
+            animate();
+
+            // Load default rock
+            loadRock('slate');
+        }
+
+        function createRockGeometry(rockType) {
+            const data = rockData[rockType];
+            let geometry, material;
+
+            // Create geometry based on rock type
+            if (data.type === 'Foliated') {
+                // Create layered geometry for foliated rocks
+                geometry = new THREE.BoxGeometry(2, 1.5, 1.5, 40, 40, 40);
+
+                // Add noise to vertices for realistic surface
+                const positions = geometry.attributes.position;
+                for (let i = 0; i < positions.count; i++) {
+                    const x = positions.getX(i);
+                    const y = positions.getY(i);
+                    const z = positions.getZ(i);
+
+                    // Add layered noise
+                    const noise = Math.sin(y * 10) * 0.05 +
+                                 (Math.random() - 0.5) * 0.08;
+                    positions.setX(i, x + noise);
+                    positions.setZ(i, z + noise);
+                }
+                geometry.attributes.position.needsUpdate = true;
+                geometry.computeVertexNormals();
+            } else {
+                // Create more uniform geometry for nonfoliated rocks
+                geometry = new THREE.SphereGeometry(1.2, 64, 64);
+
+                // Add random noise for natural appearance
+                const positions = geometry.attributes.position;
+                for (let i = 0; i < positions.count; i++) {
+                    const x = positions.getX(i);
+                    const y = positions.getY(i);
+                    const z = positions.getZ(i);
+
+                    const noise = (Math.random() - 0.5) * 0.15;
+                    const len = Math.sqrt(x*x + y*y + z*z);
+                    positions.setX(i, x + (x/len) * noise);
+                    positions.setY(i, y + (y/len) * noise);
+                    positions.setZ(i, z + (z/len) * noise);
+                }
+                geometry.attributes.position.needsUpdate = true;
+                geometry.computeVertexNormals();
+            }
+
+            // Create material based on rock type
+            material = createRockMaterial(rockType);
+
+            return { geometry, material };
+        }
+
+        function createRockMaterial(rockType) {
+            const data = rockData[rockType];
+            let color, roughness, metalness;
+
+            switch(rockType) {
+                case 'slate':
+                    color = 0x4a5a6a;
+                    roughness = 0.7;
+                    metalness = 0.1;
+                    break;
+                case 'phyllite':
+                    color = 0x7a8a9a;
+                    roughness = 0.4;
+                    metalness = 0.3;
+                    break;
+                case 'schist':
+                    color = 0x8a7a6a;
+                    roughness = 0.5;
+                    metalness = 0.4;
+                    break;
+                case 'gneiss':
+                    color = 0x9a8a7a;
+                    roughness = 0.6;
+                    metalness = 0.2;
+                    break;
+                case 'marble':
+                    color = 0xf0f0f0;
+                    roughness = 0.3;
+                    metalness = 0.1;
+                    break;
+                case 'quartzite':
+                    color = 0xe0d0c0;
+                    roughness = 0.2;
+                    metalness = 0.05;
+                    break;
+                case 'hornfels':
+                    color = 0x3a4a5a;
+                    roughness = 0.8;
+                    metalness = 0.0;
+                    break;
+            }
+
+            return new THREE.MeshStandardMaterial({
+                color: color,
+                roughness: roughness,
+                metalness: metalness,
+                flatShading: false
+            });
+        }
+
+        function loadRock(rockType) {
+            currentRock = rockType;
+            const data = rockData[rockType];
+
+            // Remove existing rock
+            if (rockMesh) {
+                scene.remove(rockMesh);
+                rockMesh.geometry.dispose();
+                rockMesh.material.dispose();
+            }
+
+            // Create new rock
+            const { geometry, material } = createRockGeometry(rockType);
+            rockMesh = new THREE.Mesh(geometry, material);
+            rockMesh.castShadow = true;
+            rockMesh.receiveShadow = true;
+            scene.add(rockMesh);
+
+            // Update UI
+            updateRockInfo(data);
+            generateQuiz(rockType);
+
+            // Update active button
+            document.querySelectorAll('.rock-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            event.target.closest('.rock-button').classList.add('active');
+
+            // Reset tools
+            mineralOverlay = false;
+            isMagnified = false;
+            isSplit = false;
+            resetView();
+        }
+
+        function updateRockInfo(data) {
+            document.getElementById('rock-name').textContent = data.name;
+
+            const gradeClass = data.grade.toLowerCase().replace('-', '');
+
+            let infoHTML = `
+                <div class="info-item">
+                    <div class="info-label">Type</div>
+                    <div class="info-value">
+                        ${data.type}
+                        <span class="grade-indicator grade-${gradeClass}">${data.grade} Grade</span>
+                    </div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Protolith (Parent Rock)</div>
+                    <div class="info-value">${data.protolith}</div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Minerals</div>
+                    <div class="info-value">
+                        ${data.minerals.map(m => `<span class="mineral-tag">${m}</span>`).join('')}
+                    </div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Index Minerals</div>
+                    <div class="info-value">
+                        ${data.indexMinerals.map(m => `<span class="mineral-tag">${m}</span>`).join('')}
+                    </div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Texture</div>
+                    <div class="info-value">${data.texture}</div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Color</div>
+                    <div class="info-value">${data.color}</div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Grain Size</div>
+                    <div class="info-value">${data.grainSize}</div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Formation</div>
+                    <div class="info-value">${data.formation}</div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Geologic Setting</div>
+                    <div class="info-value">${data.settings}</div>
+                </div>
+
+                <div class="info-item">
+                    <div class="info-label">Key Characteristics</div>
+                    <div class="info-value">
+                        <ul style="margin: 5px 0; padding-left: 20px; font-size: 12px;">
+                            ${data.characteristics.map(c => `<li style="margin: 3px 0;">${c}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('rock-info').innerHTML = infoHTML;
+        }
+
+        function toggleTool(tool) {
+            const button = event.target;
+
+            switch(tool) {
+                case 'mineral-overlay':
+                    mineralOverlay = !mineralOverlay;
+                    button.classList.toggle('active');
+                    if (mineralOverlay) {
+                        showMineralOverlay();
+                    } else {
+                        hideMineralOverlay();
+                    }
+                    break;
+
+                case 'magnify':
+                    isMagnified = !isMagnified;
+                    button.classList.toggle('active');
+                    if (isMagnified) {
+                        camera.position.z = 2;
+                    } else {
+                        camera.position.z = 5;
+                    }
+                    break;
+
+                case 'split':
+                    isSplit = !isSplit;
+                    button.classList.toggle('active');
+                    demonstrateSplitting();
+                    break;
+            }
+        }
+
+        function showMineralOverlay() {
+            const data = rockData[currentRock];
+            // Add colored highlights to rock surface representing minerals
+            const overlayMaterial = rockMesh.material.clone();
+            overlayMaterial.emissive = new THREE.Color(0x4a90e2);
+            overlayMaterial.emissiveIntensity = 0.3;
+            rockMesh.material = overlayMaterial;
+        }
+
+        function hideMineralOverlay() {
+            rockMesh.material = createRockMaterial(currentRock);
+        }
+
+        function demonstrateSplitting() {
+            if (!rockMesh) return;
+
+            const data = rockData[currentRock];
+
+            if (isSplit) {
+                // Animate splitting
+                const duration = 1000;
+                const startRotation = rockMesh.rotation.y;
+                const targetRotation = startRotation + Math.PI / 4;
+                let startTime = Date.now();
+
+                function animateSplit() {
+                    const elapsed = Date.now() - startTime;
+                    const progress = Math.min(elapsed / duration, 1);
+
+                    if (data.type === 'Foliated') {
+                        // Show splitting along foliation planes
+                        rockMesh.scale.x = 1 + progress * 0.3;
+                    } else {
+                        // Show irregular fracture
+                        rockMesh.rotation.y = startRotation + progress * Math.PI / 4;
+                    }
+
+                    if (progress < 1) {
+                        requestAnimationFrame(animateSplit);
+                    }
+                }
+                animateSplit();
+            } else {
+                // Reset
+                rockMesh.scale.set(1, 1, 1);
+            }
+        }
+
+        function performTest(testType) {
+            const data = rockData[currentRock];
+            let title, content;
+
+            switch(testType) {
+                case 'hcl':
+                    title = 'HCl Acid Test Results';
+                    if (data.hclTest.includes('Strong')) {
+                        content = `
+                            <div style="font-size: 48px; margin: 20px 0;">🫧</div>
+                            <h3 style="color: #2ecc71;">Positive Reaction!</h3>
+                            <p style="margin: 15px 0;">${data.hclTest}</p>
+                            <p style="font-size: 13px; color: #aaa;">
+                                The rock effervesces (fizzes) vigorously, producing CO₂ bubbles.
+                                This indicates the presence of carbonate minerals (calcite or dolomite).
+                            </p>
+                            <p style="margin-top: 15px; font-weight: bold; color: #ffd700;">
+                                This is characteristic of ${data.name}.
+                            </p>
+                        `;
+                    } else {
+                        content = `
+                            <div style="font-size: 48px; margin: 20px 0;">❌</div>
+                            <h3 style="color: #e74c3c;">No Reaction</h3>
+                            <p style="margin: 15px 0;">${data.hclTest}</p>
+                            <p style="font-size: 13px; color: #aaa;">
+                                The rock does not react with hydrochloric acid.
+                                This indicates the absence of carbonate minerals.
+                            </p>
+                        `;
+                    }
+                    break;
+
+                case 'scratch':
+                    title = 'Hardness Test Results';
+                    const hardnessValue = data.hardness;
+                    content = `
+                        <div style="font-size: 48px; margin: 20px 0;">💎</div>
+                        <h3 style="color: #2ecc71;">Mohs Hardness: ${hardnessValue}</h3>
+                        <p style="margin: 15px 0; font-size: 13px;">
+                            ${data.hardness}
+                        </p>
+                        <div style="margin: 20px 0; padding: 15px; background: rgba(74, 144, 226, 0.2); border-radius: 8px; text-align: left;">
+                            <strong style="color: #ffd700;">Mohs Scale Reference:</strong>
+                            <ul style="font-size: 12px; margin-top: 10px; line-height: 1.8;">
+                                <li>1-2: Very soft (can be scratched by fingernail)</li>
+                                <li>3: Soft (can be scratched by copper penny)</li>
+                                <li>4-5: Medium (can be scratched by knife)</li>
+                                <li>6-7: Hard (scratches glass)</li>
+                                <li>8-10: Very hard (diamond is 10)</li>
+                            </ul>
+                        </div>
+                    `;
+                    break;
+            }
+
+            document.getElementById('test-title').textContent = title;
+            document.getElementById('test-content').innerHTML = content;
+            document.getElementById('test-results').style.display = 'block';
+        }
+
+        function closeTestResults() {
+            document.getElementById('test-results').style.display = 'none';
+        }
+
+        function generateQuiz(rockType) {
+            const data = rockData[rockType];
+            const questions = [
+                {
+                    question: 'Is this rock foliated or nonfoliated?',
+                    options: ['Foliated', 'Nonfoliated'],
+                    correct: data.type
+                },
+                {
+                    question: 'What is the metamorphic grade?',
+                    options: ['Low', 'Low-Medium', 'Medium-High', 'High', 'Variable'],
+                    correct: data.grade
+                },
+                {
+                    question: 'What type of metamorphism formed this rock?',
+                    options: ['Regional (differential pressure)', 'Contact (heat from pluton)', 'Both possible'],
+                    correct: data.type === 'Foliated' ? 'Regional (differential pressure)' :
+                            (data.name === 'Hornfels' ? 'Contact (heat from pluton)' : 'Both possible')
+                }
+            ];
+
+            const currentQuestion = questions[Math.floor(Math.random() * questions.length)];
+
+            let quizHTML = `
+                <p style="font-weight: bold; margin-bottom: 15px;">${currentQuestion.question}</p>
+                ${currentQuestion.options.map(option =>
+                    `<div class="quiz-option" onclick="checkAnswer('${option}', '${currentQuestion.correct}', this)">
+                        ${option}
+                    </div>`
+                ).join('')}
+            `;
+
+            document.getElementById('quiz-content').innerHTML = quizHTML;
+        }
+
+        function checkAnswer(selected, correct, element) {
+            totalQuestions++;
+
+            // Disable all options
+            document.querySelectorAll('.quiz-option').forEach(opt => {
+                opt.style.pointerEvents = 'none';
+            });
+
+            if (selected === correct) {
+                element.classList.add('correct');
+                score++;
+                setTimeout(() => {
+                    alert('✓ Correct! Great job identifying this characteristic.');
+                    generateQuiz(currentRock);
+                }, 500);
+            } else {
+                element.classList.add('incorrect');
+                // Highlight correct answer
+                document.querySelectorAll('.quiz-option').forEach(opt => {
+                    if (opt.textContent.trim() === correct) {
+                        opt.classList.add('correct');
+                    }
+                });
+                setTimeout(() => {
+                    alert(`✗ Incorrect. The correct answer is: ${correct}`);
+                    generateQuiz(currentRock);
+                }, 500);
+            }
+
+            updateScore();
+        }
+
+        function updateScore() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('total').textContent = totalQuestions;
+        }
+
+        function showVisualization(type) {
+            // Clear previous visualization
+            if (currentVisualization) {
+                scene.children.forEach(child => {
+                    if (child.userData.isVisualization) {
+                        scene.remove(child);
+                    }
+                });
+            }
+
+            // Update active state
+            document.querySelectorAll('.visualization-mode').forEach(mode => {
+                mode.classList.remove('active');
+            });
+            event.target.closest('.visualization-mode').classList.add('active');
+
+            // Remove rock for visualization
+            if (rockMesh) {
+                scene.remove(rockMesh);
+            }
+
+            currentVisualization = type;
+
+            switch(type) {
+                case 'regional':
+                    createRegionalMetamorphismViz();
+                    break;
+                case 'contact':
+                    createContactMetamorphismViz();
+                    break;
+                case 'progression':
+                    createProgressionViz();
+                    break;
+            }
+        }
+
+        function createRegionalMetamorphismViz() {
+            // Create layers representing rock under pressure
+            const layerGroup = new THREE.Group();
+            layerGroup.userData.isVisualization = true;
+
+            for (let i = 0; i < 10; i++) {
+                const geometry = new THREE.BoxGeometry(3, 0.15, 2);
+                const color = i % 2 === 0 ? 0x6a5a4a : 0x8a7a6a;
+                const material = new THREE.MeshStandardMaterial({ color: color });
+                const layer = new THREE.Mesh(geometry, material);
+                layer.position.y = (i - 5) * 0.2;
+                layerGroup.add(layer);
+            }
+
+            scene.add(layerGroup);
+
+            // Animate pressure
+            let time = 0;
+            function animatePressure() {
+                time += 0.02;
+                layerGroup.children.forEach((layer, i) => {
+                    layer.rotation.y = Math.sin(time + i * 0.2) * 0.1;
+                    layer.scale.x = 1 + Math.sin(time) * 0.1;
+                });
+
+                if (currentVisualization === 'regional') {
+                    requestAnimationFrame(animatePressure);
+                }
+            }
+            animatePressure();
+        }
+
+        function createContactMetamorphismViz() {
+            // Create pluton (magma body)
+            const plutonGeometry = new THREE.SphereGeometry(1, 32, 32);
+            const plutonMaterial = new THREE.MeshStandardMaterial({
+                color: 0xff4400,
+                emissive: 0xff4400,
+                emissiveIntensity: 0.5
+            });
+            const pluton = new THREE.Mesh(plutonGeometry, plutonMaterial);
+            pluton.position.y = -1;
+            pluton.userData.isVisualization = true;
+            scene.add(pluton);
+
+            // Create surrounding rock layers
+            const rockGeometry = new THREE.BoxGeometry(4, 0.3, 3);
+            const layers = [];
+            for (let i = 0; i < 8; i++) {
+                const distance = i * 0.4;
+                const heatEffect = Math.max(0, 1 - distance / 3);
+
+                // Fix: Use proper color interpolation
+                const hotColor = new THREE.Color(0x8a4a2a);  // Brownish (metamorphosed)
+                const coolColor = new THREE.Color(0x4a4a6a); // Bluish-gray (unaltered)
+                const color = new THREE.Color().copy(hotColor).lerp(coolColor, distance / 3);
+
+                const material = new THREE.MeshStandardMaterial({
+                    color: color,
+                    emissive: hotColor,
+                    emissiveIntensity: heatEffect * 0.3
+                });
+                const layer = new THREE.Mesh(rockGeometry, material);
+                layer.position.y = distance;
+                layer.userData.isVisualization = true;
+                layer.userData.baseDistance = distance;
+                layer.userData.heatEffect = heatEffect;
+                scene.add(layer);
+                layers.push(layer);
+            }
+
+            // Animate heat with dynamic layer effects
+            let time = 0;
+            function animateHeat() {
+                time += 0.02;
+
+                // Animate pluton pulsing
+                pluton.material.emissiveIntensity = 0.5 + Math.sin(time * 2) * 0.2;
+                pluton.scale.set(
+                    1 + Math.sin(time * 3) * 0.05,
+                    1 + Math.sin(time * 3) * 0.05,
+                    1 + Math.sin(time * 3) * 0.05
+                );
+
+                // Animate heat waves through layers
+                layers.forEach((layer, i) => {
+                    const distance = layer.userData.baseDistance;
+                    const heatEffect = layer.userData.heatEffect;
+
+                    // Heat wave propagation with delay based on distance
+                    const waveOffset = distance * 2;
+                    const wave = Math.sin(time * 2 - waveOffset) * 0.5 + 0.5;
+
+                    // Pulsing emissive intensity (heat transfer)
+                    layer.material.emissiveIntensity = heatEffect * 0.3 + wave * heatEffect * 0.4;
+
+                    // Subtle thermal expansion
+                    const expansion = 1 + (heatEffect * wave * 0.03);
+                    layer.scale.set(expansion, 1, expansion);
+
+                    // Slight vertical oscillation (convection)
+                    layer.position.y = distance + Math.sin(time + i * 0.5) * heatEffect * 0.05;
+
+                    // Dynamic color shift based on heat
+                    const hotColor = new THREE.Color(0x8a4a2a);
+                    const coolColor = new THREE.Color(0x4a4a6a);
+                    const glowColor = new THREE.Color(0xff6600);
+
+                    const colorMix = distance / 3 + (1 - wave) * heatEffect * 0.3;
+                    layer.material.color.copy(hotColor).lerp(coolColor, Math.min(colorMix, 1));
+
+                    // Heat glow color
+                    layer.material.emissive.copy(hotColor).lerp(glowColor, wave * heatEffect);
+                });
+
+                if (currentVisualization === 'contact') {
+                    requestAnimationFrame(animateHeat);
+                }
+            }
+            animateHeat();
+        }
+
+        function createProgressionViz() {
+            // Show progression of metamorphic grade
+            const rocks = ['slate', 'phyllite', 'schist', 'gneiss'];
+            const group = new THREE.Group();
+            group.userData.isVisualization = true;
+
+            rocks.forEach((rockType, i) => {
+                const { geometry, material } = createRockGeometry(rockType);
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.scale.set(0.4, 0.4, 0.4);
+                mesh.position.x = (i - 1.5) * 1.5;
+                group.add(mesh);
+            });
+
+            scene.add(group);
+
+            // Rotate for viewing
+            function rotateProgression() {
+                group.rotation.y += 0.005;
+                if (currentVisualization === 'progression') {
+                    requestAnimationFrame(rotateProgression);
+                }
+            }
+            rotateProgression();
+        }
+
+        function resetView() {
+            camera.position.set(0, 0, 5);
+            controls.reset();
+
+            // If in visualization mode, go back to rock view
+            if (currentVisualization) {
+                currentVisualization = null;
+                scene.children.forEach(child => {
+                    if (child.userData.isVisualization) {
+                        scene.remove(child);
+                    }
+                });
+
+                if (!rockMesh && currentRock) {
+                    const { geometry, material } = createRockGeometry(currentRock);
+                    rockMesh = new THREE.Mesh(geometry, material);
+                    rockMesh.castShadow = true;
+                    rockMesh.receiveShadow = true;
+                    scene.add(rockMesh);
+                }
+
+                document.querySelectorAll('.visualization-mode').forEach(mode => {
+                    mode.classList.remove('active');
+                });
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Rotate rock slowly
+            if (rockMesh && !isSplit) {
+                rockMesh.rotation.y += 0.002;
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // Initialize when page loads
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
